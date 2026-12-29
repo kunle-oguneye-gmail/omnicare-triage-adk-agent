@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local secrets, service account keys, SQLite databases, and Terraform state
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+*.db
+*.sqlite
+*.sqlite3
+data/
+artifacts/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!infra/terraform/terraform.tfvars.example

@@ -1,0 +1,64 @@
+name: OmniCare ADK CI & Regression Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test-eval:
+    name: Lint, Hermetic Unit Tests & Golden Eval Regression
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run Ruff static lint
+        run: ruff check omnicare_agent tests eval
+
+      - name: Run hermetic pytest suite (MockLlm + DB + OTel + Guardrails)
+        run: pytest -v
+
+      - name: Run deterministic golden evaluation regression check
+        run: python -m eval.run_eval
+
+      - name: Secret hygiene scan (fail on hardcoded keys)
+        run: |
+          if grep -rnE "(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{16,})" omnicare_agent tests eval infra; then
+            echo "ERROR: Potential hardcoded API key detected!"
+            exit 1
+          fi
+
+  terraform-validate:
+    name: Validate Terraform IaC
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform format & validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
